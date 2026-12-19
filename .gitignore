@@ -7,3 +7,7 @@
 *.sock
 bin/
 coverage.out
+
+# Owner policy: GitHub Actions/workflows are not used in our projects.
+# Build and test in authorized engineering VMs; GitHub stores source and prebuilt artifacts only.
+/.github/workflows/

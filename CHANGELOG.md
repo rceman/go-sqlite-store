@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Replaced the cgo `internal/sqlite3c` backend with pure-Go `modernc.org/sqlite` (`modernc.org/sqlite/lib`). The module no longer requires cgo, a C compiler, `pkg-config`, or a system SQLite library.
+- Added Windows (`LockFileEx`/`UnlockFileEx`) and macOS (`flock`) single-owner lock implementations; the managed SQL boundary, WAL/FULL defaults and API are unchanged.
+
 ## 0.2.0 — 2026-08-17
 
 Integration-ready release candidate for durable local service state.

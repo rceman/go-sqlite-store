@@ -82,11 +82,13 @@ A subprocess crash/reopen test deliberately exits without `Store.Close()` after 
 
 ## Database ownership
 
-On Linux one cooperating store process owns a database path at a time. `Open` acquires a non-blocking advisory `flock` on `<database>.lock` and holds it for the store lifetime. A second owner receives `ErrAlreadyOpen`.
+One cooperating store process owns a database path at a time. On Linux and macOS, `Open` acquires a non-blocking advisory `flock` on `<database>.lock`; on Windows it acquires a non-blocking exclusive `LockFileEx` lock on the same file. The lock is held for the store lifetime and a second owner receives `ErrAlreadyOpen`. Other platforms fail closed in the ownership layer with `ErrUnsupportedPlatform`.
 
 The lock is intentionally advisory. It prevents two `go-sqlite-store` owners from accidentally managing the same file, but unrelated software can still bypass it and open SQLite directly. Direct external writers are unsupported.
 
-Non-Linux platforms are explicitly unsupported by the ownership layer. The target runtime for this project is Linux.
+All SQLite access in a process should use the same SQLite implementation. Mixing `modernc.org/sqlite` with a separately linked C SQLite library (cgo) in one process defeats SQLite's in-process lock tracking (POSIX locks are per-process), which can cause a WAL file to be checkpointed and deleted while other connections are still open.
+
+The SQLite engine itself is pure Go (`modernc.org/sqlite`), so the store builds and runs without cgo on Linux, Windows and macOS.
 
 ## Migrations
 

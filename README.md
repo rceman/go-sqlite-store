@@ -11,9 +11,9 @@ The design is deliberately small:
 - application-owned atomic multi-statement requests;
 - optimistic write guards through `RequireRowsAffected`;
 - 8 MiB page-cache budget per connection by default;
-- no external Go modules: CGO links the system SQLite library;
+- pure Go: `modernc.org/sqlite` embeds SQLite, so no cgo or system SQLite library is needed;
 - embedded package and local daemon use the same storage engine and logical API;
-- one cooperating process owns a database file at a time on Linux.
+- one cooperating process owns a database file at a time on Linux, macOS and Windows.
 
 ## Embedded
 
@@ -121,9 +121,11 @@ This prevents callers from bypassing the single-writer path with constructs such
 
 ## Single database owner
 
-On Linux, `Open` takes a non-blocking advisory `flock` on `<database>.lock` for the store lifetime. A second cooperating store owner receives `store.ErrAlreadyOpen`.
+On Linux and macOS, `Open` takes a non-blocking advisory `flock` on `<database>.lock` for the store lifetime. On Windows, it takes a non-blocking `LockFileEx` exclusive lock on the same lock file. A second cooperating store owner receives `store.ErrAlreadyOpen`. Other platforms fail closed with `store.ErrUnsupportedPlatform`.
 
 This protects `go-sqlite-store` users from accidentally running two store owners against one file. It cannot stop unrelated programs from opening SQLite directly; direct external writers are unsupported.
+
+Do not mix a second SQLite implementation (for example a cgo-linked `libsqlite3`) in the same process against the same database file. POSIX file locks are per-process and each SQLite implementation tracks in-process locks separately, so mixing implementations can defeat WAL owner coordination and cause the WAL file to be removed while connections are still open.
 
 ## Defaults
 
@@ -157,19 +159,15 @@ See [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for exact environment, three-run 
 
 ## Build requirements
 
-Linux with Go, CGO, `pkg-config`, and SQLite development headers/library. On Debian/Ubuntu:
-
-```bash
-sudo apt install build-essential pkg-config libsqlite3-dev
-```
+Any Go-supported platform for which `modernc.org/sqlite` provides a pure-Go SQLite target (Linux, Windows, macOS and BSD). No C compiler, cgo, `pkg-config`, or system SQLite library is required. The single-owner lock is implemented for Linux, macOS and Windows; other platforms build but fail closed at `Open` with `ErrUnsupportedPlatform`.
 
 ## Verify
 
 ```bash
-go test ./...
-go vet ./...
-go test -race ./...
-go build ./cmd/sqlite-stored
+CGO_ENABLED=0 go test ./...
+CGO_ENABLED=0 go vet ./...
+CGO_ENABLED=1 go test -race ./...
+CGO_ENABLED=0 go build ./cmd/sqlite-stored
 ```
 
 The integration benchmark is intentionally manual in GitHub Actions. For local runs:

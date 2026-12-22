@@ -9,16 +9,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rceman/go-sqlite-store/internal/sqlite3c"
+	"github.com/rceman/go-sqlite-store/internal/sqlite3"
 )
 
 var (
 	ErrClosed              = errors.New("sqlite store is closed")
 	ErrAlreadyOpen         = errors.New("sqlite store database already has an owner")
 	ErrUnsupportedPlatform = errors.New("sqlite store platform is unsupported")
-	ErrReadOnlyRequired    = sqlite3c.ErrReadOnlyRequired
-	ErrStatementNotAllowed = sqlite3c.ErrStatementNotAllowed
-	ErrMultipleStatements  = sqlite3c.ErrMultipleStatements
+	ErrReadOnlyRequired    = sqlite3.ErrReadOnlyRequired
+	ErrStatementNotAllowed = sqlite3.ErrStatementNotAllowed
+	ErrMultipleStatements  = sqlite3.ErrMultipleStatements
 )
 
 type Store struct {
@@ -74,7 +74,7 @@ func Open(cfg Config) (*Store, error) {
 	}
 
 	// Open the writer synchronously so Open fails fast on bad paths/pragmas.
-	writer, err := sqlite3c.Open(toSQLiteConfig(cfg))
+	writer, err := sqlite3.Open(toSQLiteConfig(cfg))
 	if err != nil {
 		_ = owner.close()
 		return nil, err
@@ -91,9 +91,9 @@ func Open(cfg Config) (*Store, error) {
 	s.wg.Add(1)
 	go s.writerLoop(writer)
 
-	openedReaders := make([]*sqlite3c.Conn, 0, cfg.Readers)
+	openedReaders := make([]*sqlite3.Conn, 0, cfg.Readers)
 	for i := 0; i < cfg.Readers; i++ {
-		conn, err := sqlite3c.Open(toSQLiteConfig(cfg))
+		conn, err := sqlite3.Open(toSQLiteConfig(cfg))
 		if err != nil {
 			// These readers have not been handed to worker goroutines yet. Close
 			// them before Store.Close releases the database owner lock so ownership
@@ -228,7 +228,7 @@ func (s *Store) Close() error {
 	return s.closeErr
 }
 
-func (s *Store) readerLoop(conn *sqlite3c.Conn) {
+func (s *Store) readerLoop(conn *sqlite3.Conn) {
 	defer s.wg.Done()
 	defer conn.Close()
 	closing := false
@@ -252,7 +252,7 @@ func (s *Store) readerLoop(conn *sqlite3c.Conn) {
 	}
 }
 
-func (s *Store) executeRead(conn *sqlite3c.Conn, req readReq) {
+func (s *Store) executeRead(conn *sqlite3.Conn, req readReq) {
 	if err := req.ctx.Err(); err != nil {
 		req.res <- readResp{err: err}
 		return
@@ -266,7 +266,7 @@ func (s *Store) executeRead(conn *sqlite3c.Conn, req readReq) {
 	req.res <- readResp{result: result, err: err}
 }
 
-func (s *Store) writerLoop(conn *sqlite3c.Conn) {
+func (s *Store) writerLoop(conn *sqlite3.Conn) {
 	defer s.wg.Done()
 	defer conn.Close()
 	timer := time.NewTimer(time.Hour)
@@ -334,7 +334,7 @@ func (s *Store) drainWriteBatch(batch *[]*writeReq) {
 	}
 }
 
-func (s *Store) executeBatch(conn *sqlite3c.Conn, batch []*writeReq) {
+func (s *Store) executeBatch(conn *sqlite3.Conn, batch []*writeReq) {
 	active := batch[:0]
 	for _, req := range batch {
 		if req.ctx.Err() != nil {
@@ -430,8 +430,8 @@ func (s *Store) failBatch(reqs []*writeReq, err error) {
 	}
 }
 
-func toSQLiteConfig(cfg Config) sqlite3c.Config {
-	return sqlite3c.Config{
+func toSQLiteConfig(cfg Config) sqlite3.Config {
+	return sqlite3.Config{
 		Path:              cfg.Path,
 		Synchronous:       cfg.Synchronous,
 		BusyTimeout:       cfg.BusyTimeout,

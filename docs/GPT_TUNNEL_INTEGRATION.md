@@ -107,7 +107,7 @@ This is not a blocker for initial integration when the DSL compiler guarantees b
 
 ## Database ownership
 
-Exactly one `go-sqlite-store` owner should manage a database file. On Linux the store takes a non-blocking advisory `flock` on `<database>.lock` for its lifetime and rejects a second store owner.
+Exactly one `go-sqlite-store` owner should manage a database file. The store takes a non-blocking advisory lock on `<database>.lock` (`flock` on Linux/macOS, `LockFileEx` on Windows) for its lifetime and rejects a second store owner.
 
 The lock protects cooperating `go-sqlite-store` processes. It cannot prevent unrelated code from opening SQLite directly. GPT Tunnel must therefore treat direct writes from other processes/libraries as unsupported.
 

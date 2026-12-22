@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rceman/go-sqlite-store/internal/sqlite3c"
+	"github.com/rceman/go-sqlite-store/internal/sqlite3"
 )
 
-type ExecResult = sqlite3c.ExecResult
-type QueryResult = sqlite3c.QueryResult
+type ExecResult = sqlite3.ExecResult
+type QueryResult = sqlite3.QueryResult
 
 var ErrRowsAffectedMismatch = errors.New("sqlite statement rows affected did not match requirement")
 
